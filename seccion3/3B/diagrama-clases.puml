@@ -1,0 +1,115 @@
+@startuml CleanArchitecture_UseCase_3B
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam class {
+    BackgroundColor #FAFAFA
+    BorderColor #333333
+    FontName "Segoe UI"
+    FontSize 12
+    HeaderBackgroundColor #1A237E
+    HeaderFontColor #FFFFFF
+}
+skinparam interface {
+    BackgroundColor #E8EAF6
+    BorderColor #3949AB
+    FontName "Segoe UI"
+    FontSize 12
+}
+skinparam package {
+    BackgroundColor #F5F5F5
+    BorderColor #9E9E9E
+    FontName "Segoe UI"
+    FontSize 13
+}
+skinparam note {
+    BackgroundColor #FFF9C4
+    BorderColor #F9A825
+}
+skinparam ArrowColor #333333
+skinparam ArrowThickness 2
+
+package "Capa: Dominio / Entidades" #E3F2FD {
+    class SolicitudPrestamo <<entity>> {
+        - estudianteId : String
+        - libroIsbn : String
+        - fechaDevolucion : LocalDate
+        ==
+        + getEstudianteId() : String
+        + getLibroIsbn() : String
+        + getFechaDevolucion() : LocalDate
+    }
+}
+
+package "Capa: Use Cases" #E8F5E9 {
+    interface RepositorioPrestamos <<interface>> {
+        + guardar(s: SolicitudPrestamo) : void
+        + buscarPorId(id: String) : SolicitudPrestamo
+        + existePrestamoActivo(estId: String, isbn: String) : boolean
+    }
+
+    interface ServicioPagos <<interface>> {
+        + cobrarFianza(estudianteId: String, monto: double) : boolean
+    }
+
+    class RegistrarPrestamoUseCase {
+        - repositorio : RepositorioPrestamos
+        - pagos : ServicioPagos
+        ==
+        + RegistrarPrestamoUseCase(repo, pagos)
+        + ejecutar(estudianteId: String, isbn: String, dias: int) : SolicitudPrestamo
+        - calcularFianza(dias: int) : double
+    }
+}
+
+package "Capa: Infraestructura" #FFF3E0 {
+    class RepositorioPrestamoJPA implements RepositorioPrestamos {
+        + guardar(s: SolicitudPrestamo) : void
+        + buscarPorId(id: String) : SolicitudPrestamo
+        + existePrestamoActivo(...) : boolean
+    }
+    class RepositorioPrestamoMongo implements RepositorioPrestamos {
+        + guardar(s: SolicitudPrestamo) : void
+        + buscarPorId(id: String) : SolicitudPrestamo
+        + existePrestamoActivo(...) : boolean
+    }
+    class AdaptadorPagosREST implements ServicioPagos {
+        + cobrarFianza(estudianteId: String, monto: double) : boolean
+    }
+}
+
+' Relaciones
+RegistrarPrestamoUseCase --> RepositorioPrestamos : usa (interfaz) >
+RegistrarPrestamoUseCase --> ServicioPagos : usa (interfaz) >
+RegistrarPrestamoUseCase ..> SolicitudPrestamo : crea >
+
+' Flechas de dependencia apuntan HACIA ADENTRO
+RepositorioPrestamoJPA    ..> RepositorioPrestamos : implementa
+RepositorioPrestamoMongo  ..> RepositorioPrestamos : implementa
+AdaptadorPagosREST        ..> ServicioPagos        : implementa
+
+note bottom of RepositorioPrestamoMongo
+  **Cambiar MySQL → MongoDB:**
+  Solo se provee esta clase
+  y se cambia la inyección.
+  **RegistrarPrestamoUseCase**
+  no se toca.
+end note
+
+note right of RegistrarPrestamoUseCase
+  No importa:
+  • Spring / Hibernate
+  • PostgreSQL / MongoDB
+  • HTTP / REST / SOAP
+  Solo conoce interfaces
+  definidas en su misma capa.
+  **Patrón implícito: Repository (DDD)**
+end note
+
+legend right
+  Las flechas de dependencia
+  siempre apuntan hacia adentro
+  (Dependency Rule - Clean Architecture)
+endlegend
+
+@enduml

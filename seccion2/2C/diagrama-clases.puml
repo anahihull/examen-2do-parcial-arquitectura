@@ -1,0 +1,92 @@
+@startuml AdaptadorCatalogoSOAP_Adapter
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam class {
+    BackgroundColor #FAFAFA
+    BorderColor #333333
+    FontName "Segoe UI"
+    FontSize 13
+    HeaderBackgroundColor #E65100
+    HeaderFontColor #FFFFFF
+}
+skinparam interface {
+    BackgroundColor #FBE9E7
+    BorderColor #E65100
+    FontName "Segoe UI"
+    FontSize 13
+}
+skinparam note {
+    BackgroundColor #FFF9C4
+    BorderColor #F9A825
+}
+skinparam ArrowColor #333333
+skinparam ArrowThickness 2
+
+' ── Interfaz interna ────────────────────────────────────────────────────────
+interface CatalogoBiblioteca <<interface>> {
+    + buscarLibro(isbn: String) : Libro
+}
+
+' ── Clase interna de dominio ─────────────────────────────────────────────────
+class Libro {
+    - isbn : String
+    - titulo : String
+    - autor : String
+    - disponible : boolean
+    ==
+    + getIsbn() : String
+    + getTitulo() : String
+    + getAutor() : String
+    + isDisponible() : boolean
+}
+
+' ── Adaptador ────────────────────────────────────────────────────────────────
+class AdaptadorCatalogoSOAP implements CatalogoBiblioteca {
+    - catalogoSOAP : CatalogoCETYSSOAP
+    ==
+    + AdaptadorCatalogoSOAP(catalogoSOAP: CatalogoCETYSSOAP)
+    + buscarLibro(isbn: String) : Libro
+}
+
+' ── Clase externa SOAP (no modificable) ─────────────────────────────────────
+class CatalogoCETYSSOAP <<external>> {
+    + consultarObra(codigoCETYS: String, formato: String) : ResultadoSOAP
+}
+
+' ── Respuesta SOAP ───────────────────────────────────────────────────────────
+class ResultadoSOAP <<external>> {
+    + codigoCETYS : String
+    + nombreObra : String
+    + responsable : String
+    + estado : String
+    + formato : String
+}
+
+' ── Relaciones ───────────────────────────────────────────────────────────────
+AdaptadorCatalogoSOAP o--> CatalogoCETYSSOAP   : <<usa>>
+AdaptadorCatalogoSOAP ..> Libro                : <<crea>>
+CatalogoCETYSSOAP ..> ResultadoSOAP            : <<retorna>>
+
+note bottom of CatalogoCETYSSOAP
+  **Clase EXTERNA — no modificable.**
+  Firma incompatible con la
+  interfaz interna del sistema.
+end note
+
+note right of AdaptadorCatalogoSOAP
+  Traduce:
+  isbn → codigoCETYS
+  consultarObra() → buscarLibro()
+  ResultadoSOAP → Libro
+  Solo este archivo cambia si
+  el proveedor cambia.
+end note
+
+note top of CatalogoBiblioteca
+  El sistema interno solo conoce
+  esta interfaz. Nunca sabe que
+  hay SOAP por debajo.
+end note
+
+@enduml

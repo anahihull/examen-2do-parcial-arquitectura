@@ -1,0 +1,154 @@
+@startuml FlujoPrestamo_Secuencia
+
+skinparam sequenceMessageAlign center
+skinparam shadowing false
+skinparam sequence {
+    ArrowColor #333333
+    ArrowThickness 1.5
+    ActorBorderColor #1168BD
+    ActorBackgroundColor #BBDEFB
+    ParticipantBorderColor #444444
+    ParticipantBackgroundColor #FAFAFA
+    ParticipantFontName "Segoe UI"
+    ParticipantFontSize 12
+    LifeLineBorderColor #9E9E9E
+    LifeLineBackgroundColor #F5F5F5
+    BoxBorderColor #BDBDBD
+    BoxBackgroundColor #FAFAFA
+    NoteBackgroundColor #FFF9C4
+    NoteBorderColor #F9A825
+}
+skinparam ActorFontName "Segoe UI"
+skinparam ArrowFontName "Segoe UI"
+skinparam ArrowFontSize 11
+
+title Flujo completo: "Solicitar préstamo + cobrar fianza" \n(Sistema de Biblioteca CETYS)
+
+actor       "Estudiante"              as EST    #BBDEFB
+participant "Web Application\n(React SPA)"   as WEB    #E3F2FD
+box "API Backend — Spring Boot 3" #F1F8E9
+    participant "AutenticadorLDAP"        as AUTH   #C8E6C9
+    participant "FabricaDeUsuarios\n[Factory]"  as FAB    #BBDEFB
+    participant "RegistrarPrestamo\nUseCase"    as UC     #A5D6A7
+    participant "SolicitudPrestamo\nBuilder\n[Builder]"   as BLD    #CE93D8
+    participant "AdaptadorCatalogo\nSOAP\n[Adapter]"     as ADCAT  #FFCC80
+    participant "RepositorioPrestamos\n(JPA)"  as REPO   #BCAAA4
+    participant "AdaptadorPagosREST\n[Adapter]"          as ADPAG  #FFCC80
+    participant "AuditoriaLogger\n[Singleton]"           as LOG    #EF9A9A
+end box
+participant "Directorio\nLDAP"        as LDAP   #EEEEEE
+participant "Catálogo\nCETYS SOAP"    as CAT    #EEEEEE
+participant "Pagos\nBancario REST"    as PAY    #EEEEEE
+participant "Message\nBroker"         as MQ     #F3E5F5
+participant "Worker\nNotificaciones"  as WRK    #EDE7F6
+database    "PostgreSQL"              as DB     #FFF9C4
+
+== 1. Autenticación ==
+
+EST  -> WEB  : Login (matrícula, contraseña)
+WEB  -> AUTH : autenticar(id, pwd)
+AUTH -> LDAP : LDAP bind + search
+LDAP --> AUTH : atributos del alumno
+AUTH -> FAB  : crear("ESTUDIANTE", id, nombre)
+
+note over FAB #BBDEFB
+  **FACTORY**
+  Crea objeto Usuario
+  sin exponer clase concreta
+end note
+
+FAB  --> AUTH : Estudiante (Usuario)
+AUTH --> WEB  : token JWT + datos usuario
+WEB  --> EST  : Sesión iniciada
+
+== 2. Solicitud de préstamo ==
+
+EST  -> WEB  : Solicitar préstamo (isbn, diasPrestamo)
+WEB  -> UC   : ejecutar(estudianteId, isbn, diasPrestamo)
+
+note over UC #A5D6A7
+  **RegistrarPrestamoUseCase**
+  Solo conoce interfaces,
+  nunca implementaciones.
+  (Clean Architecture)
+end note
+
+UC   -> REPO : existePrestamoActivo(estId, isbn)
+REPO -> DB   : SELECT ...
+DB  --> REPO : false (no activo)
+REPO --> UC  : false
+
+== 3. Verificar disponibilidad del libro ==
+
+UC   -> ADCAT : buscarLibro(isbn)
+
+note over ADCAT #FFCC80
+  **ADAPTER (Catálogo)**
+  Traduce isbn → codigoCETYS
+  y la interfaz interna al SOAP
+end note
+
+ADCAT -> CAT : consultarObra(codigoCETYS, "FISICO")
+CAT  --> ADCAT : ResultadoSOAP {estado="DISPONIBLE"}
+ADCAT --> UC  : Libro {disponible=true}
+
+== 4. Construir solicitud ==
+
+UC   -> BLD  : new Builder()\n.estudiante()\n.libro()\n.fechaDevolucion()\n.construir()
+
+note over BLD #CE93D8
+  🟣 **BUILDER**
+  Valida campos obligatorios
+  Crea objeto inmutable
+end note
+
+BLD  --> UC  : SolicitudPrestamo (inmutable)
+
+== 5. Cobrar fianza ==
+
+UC   -> ADPAG : cobrarFianza(estudianteId, monto)
+
+note over ADPAG #FFCC80
+  **ADAPTER (Pagos)**
+  Traduce la llamada interna
+  a la firma REST bancaria
+end note
+
+ADPAG -> PAY  : POST /v1/charges {amount, studentId, ...}
+PAY  --> ADPAG : 200 OK {transactionId}
+ADPAG --> UC  : true (cobro exitoso)
+
+== 6. Persistir y auditar ==
+
+UC   -> REPO : guardar(solicitudPrestamo)
+REPO -> DB   : INSERT INTO prestamos ...
+DB  --> REPO : OK
+REPO --> UC  : OK
+
+UC   -> LOG  : registrar("PRESTAMO_CREADO", estudianteId)
+
+note over LOG #EF9A9A
+  **SINGLETON**
+  Una única instancia en todo
+  el sistema — log centralizado
+end note
+
+LOG  -> DB   : INSERT INTO auditoria ...
+DB  --> LOG  : OK
+LOG  --> UC  : OK
+
+== 7. Notificación asíncrona ==
+
+UC   -> MQ   : publish("PRESTAMO_CREADO", {email, isbn, fecha})
+MQ  --> UC   : ACK
+
+UC   --> WEB  : SolicitudPrestamo confirmada
+WEB  --> EST  : ✓ Préstamo registrado — recibirás confirmación por correo
+
+...tiempo después (asíncrono)...
+
+MQ   -> WRK  : consume evento PRESTAMO_CREADO
+WRK  -> DB   : UPDATE notificaciones
+WRK  -> EST  : Email: "Tu préstamo fue confirmado"
+
+@enduml

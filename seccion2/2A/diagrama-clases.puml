@@ -1,0 +1,56 @@
+@startuml AuditoriaLogger_Singleton
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam class {
+    BackgroundColor #FAFAFA
+    BorderColor #333333
+    FontName "Segoe UI"
+    FontSize 13
+    HeaderBackgroundColor #B71C1C
+    HeaderFontColor #FFFFFF
+}
+skinparam note {
+    BackgroundColor #FFF9C4
+    BorderColor #F9A825
+}
+skinparam ArrowColor #333333
+skinparam ArrowThickness 2
+
+class AuditoriaLogger {
+    - {static} instancia : AuditoriaLogger  <<volatile>>
+    - {static} FMT : DateTimeFormatter
+    ==
+    - AuditoriaLogger()
+    ==
+    + {static} getInstance() : AuditoriaLogger
+    + registrar(evento: String, usuario: String) : void
+    + registrar(evento: String, usuario: String, nivel: NivelAuditoria) : void
+}
+
+enum NivelAuditoria {
+    INFO
+    ADVERTENCIA
+    ERROR
+    CRITICO
+}
+
+AuditoriaLogger +-- NivelAuditoria : <<contiene>>
+
+AuditoriaLogger --> AuditoriaLogger : <<self>>\ninstancia única
+
+note right of AuditoriaLogger
+  **Constructor privado:**
+  Impide <code>new AuditoriaLogger()</code>
+  desde cualquier clase externa.
+
+  **Double-Checked Locking:**
+  Thread-safe sin bloqueo
+  en el camino caliente.
+
+  **volatile instancia:**
+  Visibilidad garantizada
+  en arquitecturas multi-core.
+end note
+
+@enduml

@@ -1,0 +1,117 @@
+@startuml Refactorizacion_SOLID_3A
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam class {
+    BackgroundColor #FAFAFA
+    BorderColor #444444
+    FontName "Segoe UI"
+    FontSize 12
+    HeaderBackgroundColor #1B5E20
+    HeaderFontColor #FFFFFF
+}
+skinparam interface {
+    BackgroundColor #E8F5E9
+    BorderColor #2E7D32
+    FontName "Segoe UI"
+    FontSize 12
+}
+skinparam note {
+    BackgroundColor #FFF9C4
+    BorderColor #F9A825
+}
+skinparam ArrowColor #333333
+skinparam ArrowThickness 1.5
+skinparam packageStyle rectangle
+
+' ── Antes: clase dios ────────────────────────────────────────────────────────
+package "ANTES (violación SRP)" #FFE0E0 {
+    class GestorBiblioteca <<GOD CLASS>> #FFCDD2 {
+        + prestarLibro()
+        + devolverLibro()
+        + registrarMulta()
+        + enviarEmailNotificacion()
+        + generarReportePDF()
+        + autenticarUsuario()
+        + consultarCatalogoCETYS()
+    }
+}
+
+' ── Después: clases con responsabilidad única ─────────────────────────────────
+package "DESPUÉS (SRP + DIP + OCP)" #E8F5E9 {
+
+    ' Interfaces (capa de dominio)
+    interface INotificador {
+        + enviar(destinatario: String, mensaje: String) : void
+    }
+    interface IGeneradorReporte {
+        + generar(datos: Object) : byte[]
+    }
+    interface CatalogoBiblioteca {
+        + buscarLibro(isbn: String) : Libro
+    }
+    interface IAutenticador {
+        + autenticar(id: String, pwd: String) : Usuario
+    }
+    interface RepositorioPrestamos {
+        + guardar(s: SolicitudPrestamo) : void
+        + buscarPorId(id: String) : SolicitudPrestamo
+    }
+
+    ' Use Cases / Servicios de dominio
+    class ServicioPrestamos {
+        - repo : RepositorioPrestamos
+        - notificador : INotificador
+        - auditoria : AuditoriaLogger
+        ==
+        + prestarLibro(s: SolicitudPrestamo) : void
+        + devolverLibro(prestamoId: String) : void
+    }
+    class ServicioMultas {
+        - repo : RepositorioPrestamos
+        - notificador : INotificador
+        ==
+        + registrarMulta(prestamoId: String) : Multa
+        + calcularMonto(diasRetraso: int) : BigDecimal
+    }
+
+    ' Implementaciones de infraestructura
+    class NotificadorEmail implements INotificador {
+        + enviar(destinatario: String, mensaje: String) : void
+    }
+    class GeneradorPDF implements IGeneradorReporte {
+        + generar(datos: Object) : byte[]
+    }
+    class AdaptadorCatalogoSOAP implements CatalogoBiblioteca {
+        + buscarLibro(isbn: String) : Libro
+    }
+    class AutenticadorLDAP implements IAutenticador {
+        + autenticar(id: String, pwd: String) : Usuario
+    }
+    class RepositorioPrestamoJPA implements RepositorioPrestamos {
+        + guardar(s: SolicitudPrestamo) : void
+        + buscarPorId(id: String) : SolicitudPrestamo
+    }
+}
+
+' ── Dependencias ─────────────────────────────────────────────────────────────
+ServicioPrestamos --> INotificador       : usa >
+ServicioPrestamos --> RepositorioPrestamos : usa >
+ServicioMultas    --> INotificador       : usa >
+ServicioMultas    --> RepositorioPrestamos : usa >
+
+' ── Violación SRP ─────────────────────────────────────────────────────────────
+note top of GestorBiblioteca
+  **7 responsabilidades en 1 clase.**
+  Viola: **SRP, OCP, ISP, DIP**
+end note
+
+note bottom of ServicioPrestamos
+  Cada clase tiene
+  **una sola razón para cambiar**
+  → SRP cumplido.
+  Depende de interfaces → DIP cumplido.
+  Nuevos notificadores sin modificar → OCP cumplido.
+end note
+
+@enduml

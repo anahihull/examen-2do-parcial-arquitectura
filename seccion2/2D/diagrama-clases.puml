@@ -1,0 +1,91 @@
+@startuml SolicitudPrestamo_Builder
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam class {
+    BackgroundColor #FAFAFA
+    BorderColor #333333
+    FontName "Segoe UI"
+    FontSize 12
+    HeaderBackgroundColor #4A148C
+    HeaderFontColor #FFFFFF
+}
+skinparam note {
+    BackgroundColor #FFF9C4
+    BorderColor #F9A825
+}
+skinparam ArrowColor #333333
+skinparam ArrowThickness 2
+
+class SolicitudPrestamo <<immutable>> {
+    - estudiante : Estudiante          <<obligatorio>>
+    - libro : Libro                    <<obligatorio>>
+    - fechaDevolucion : LocalDate      <<obligatorio>>
+    - notasEspeciales : String         <<opcional, default=null>>
+    - renovacionAutomatica : boolean   <<opcional, default=false>>
+    - numRenovaciones : int            <<opcional, default=1>>
+    ==
+    ' Constructor privado: solo accesible por Builder
+    - SolicitudPrestamo(builder: Builder)
+    ==
+    + getEstudiante() : Estudiante
+    + getLibro() : Libro
+    + getFechaDevolucion() : LocalDate
+    + getNotasEspeciales() : String
+    + isRenovacionAutomatica() : boolean
+    + getNumRenovaciones() : int
+}
+
+class "SolicitudPrestamo.Builder" as Builder {
+    - estudiante : Estudiante
+    - libro : Libro
+    - fechaDevolucion : LocalDate
+    - notasEspeciales : String = null
+    - renovacionAutomatica : boolean = false
+    - numRenovaciones : int = 1
+    ==
+    + estudiante(e: Estudiante) : Builder
+    + libro(l: Libro) : Builder
+    + fechaDevolucion(d: LocalDate) : Builder
+    + notasEspeciales(n: String) : Builder
+    + renovacionAutomatica(r: boolean) : Builder
+    + numRenovaciones(n: int) : Builder
+    ==
+    + construir() : SolicitudPrestamo
+}
+
+class Estudiante {
+    - matricula : String
+    - nombre : String
+}
+
+class Libro {
+    - isbn : String
+    - titulo : String
+}
+
+' Relaciones
+Builder --> SolicitudPrestamo : <<crea>>
+SolicitudPrestamo +-- Builder  : <<nested class>>
+SolicitudPrestamo --> Estudiante : contiene >
+SolicitudPrestamo --> Libro      : contiene >
+
+note right of Builder
+  **construir()** valida
+  que estudiante, libro y
+  fechaDevolucion no sean null
+  antes de crear el objeto.
+  Lanza IllegalStateException
+  si falta alguno.
+end note
+
+note left of SolicitudPrestamo
+  **Inmutable:** todos los
+  campos son **final**.
+  No hay setters.
+  Constructor es **privado**.
+  Solo Builder puede crear
+  instancias.
+end note
+
+@enduml

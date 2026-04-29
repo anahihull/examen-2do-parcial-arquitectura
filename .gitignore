@@ -1,0 +1,20 @@
+# Compilados Java
+*.class
+*.jar
+*.war
+target/
+build/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+*.suo
+*.user
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs locales
+*.log

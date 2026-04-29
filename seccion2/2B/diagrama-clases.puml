@@ -1,0 +1,97 @@
+@startuml FabricaDeUsuarios_Factory
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam class {
+    BackgroundColor #FAFAFA
+    BorderColor #333333
+    FontName "Segoe UI"
+    FontSize 13
+    HeaderBackgroundColor #1565C0
+    HeaderFontColor #FFFFFF
+}
+skinparam interface {
+    BackgroundColor #E3F2FD
+    BorderColor #1565C0
+    FontName "Segoe UI"
+    FontSize 13
+}
+skinparam note {
+    BackgroundColor #FFF9C4
+    BorderColor #F9A825
+}
+skinparam ArrowColor #333333
+skinparam ArrowThickness 2
+
+interface Usuario {
+    + getId() : String
+    + getNombre() : String
+    + getTipoUsuario() : String
+    + getDiasMaximoPrestamo() : int
+    + getMaximoPrestamosSimultaneos() : int
+    + puedeReservarSala() : boolean
+}
+
+class Estudiante implements Usuario {
+    - id : String
+    - nombre : String
+    ==
+    + getTipoUsuario() : "ESTUDIANTE"
+    + getDiasMaximoPrestamo() : 7
+    + getMaximoPrestamosSimultaneos() : 3
+}
+
+class Bibliotecario implements Usuario {
+    - id : String
+    - nombre : String
+    ==
+    + getTipoUsuario() : "BIBLIOTECARIO"
+    + getDiasMaximoPrestamo() : 30
+    + getMaximoPrestamosSimultaneos() : 10
+}
+
+class Admin implements Usuario {
+    - id : String
+    - nombre : String
+    ==
+    + getTipoUsuario() : "ADMIN"
+    + getDiasMaximoPrestamo() : 30
+    + getMaximoPrestamosSimultaneos() : 20
+}
+
+class Posgrado implements Usuario {
+    - id : String
+    - nombre : String
+    ==
+    + getTipoUsuario() : "POSGRADO"
+    + getDiasMaximoPrestamo() : 14
+    + getMaximoPrestamosSimultaneos() : 5
+}
+
+class FabricaDeUsuarios {
+    + crear(tipo: String, id: String, nombre: String) : Usuario
+}
+
+FabricaDeUsuarios ..> Usuario       : <<crea>>
+FabricaDeUsuarios ..> Estudiante    : <<instancia>>
+FabricaDeUsuarios ..> Bibliotecario : <<instancia>>
+FabricaDeUsuarios ..> Admin         : <<instancia>>
+FabricaDeUsuarios ..> Posgrado      : <<instancia>>
+
+note bottom of Posgrado
+  **Tipo futuro agregado sin**
+  **modificar clases existentes.**
+  Solo se añadió esta clase y
+  un `case` en la fábrica.
+  Principio: **Open/Closed (OCP)**
+end note
+
+note right of FabricaDeUsuarios
+  El cliente solo conoce
+  **Usuario** e instancia
+  solo **FabricaDeUsuarios**.
+  Las clases concretas
+  son invisibles al exterior.
+end note
+
+@enduml
